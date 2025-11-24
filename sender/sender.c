@@ -10,7 +10,7 @@
 #include "include/password.h"
 
 #define UDP_PORT 8787
-#define TARGET_IP "172.30.157.207"
+#define TARGET_IP "172.30.226.219"
 #define MAX_MESSAGE_LENGTH 5
 #define BUTTON_GPIO 16
 
