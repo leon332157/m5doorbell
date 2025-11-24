@@ -1,11 +1,12 @@
 // Written by GitHub: leon332157
+#include "include/lwipopts.h"
+#include "include/password.h"
+#include "lwip/apps/mdns.h"
 #include "lwip/pbuf.h"
 #include "lwip/udp.h"
-#include "include/lwipopts.h"
 #include "pico/cyw43_arch.h"
 #include "pico/stdlib.h"
 #include <stdio.h>
-#include "include/password.h"
 
 #define UDP_PORT 8787
 #define DOORBELL_PIN 16
@@ -17,9 +18,8 @@ void ring() {
     gpio_put(DOORBELL_PIN, 0);
 }
 
-void RcvFromUDP(void *arg, struct udp_pcb *pcb, struct pbuf *p,
-    const ip_addr_t *addr, u16_t port) {
-
+void RcvFromUDP(void* arg, struct udp_pcb* pcb, struct pbuf* p,
+    const ip_addr_t* addr, u16_t port) {
 
     printf("received from %d.%d.%d.%d port=%d\n", addr->addr & 0xff,
         (addr->addr >> 8) & 0xff,
@@ -34,6 +34,9 @@ void RcvFromUDP(void *arg, struct udp_pcb *pcb, struct pbuf *p,
     pbuf_free(p);
 }
 
+void netifStatusChangeCallback() {
+    mdns_resp_netif_settings_changed(netif_list);
+}
 
 int main() {
     stdio_init_all();
@@ -47,6 +50,7 @@ int main() {
         printf("failed to initialize\n");
         return -1;
     }
+    netif_set_hostname(&cyw43_state.netif[0], "pico-doorbell");
     cyw43_arch_enable_sta_mode();
     for (int i = 0; i < 3; i++) {
         int attempt = cyw43_arch_wifi_connect_timeout_ms(ssid, password, CYW43_AUTH_WPA2_MIXED_PSK, 10000);
@@ -81,7 +85,13 @@ int main() {
     printf("Connected to %s\n", ssid);
     printf("\nReady, running httpd at %s\n", ip4addr_ntoa(netif_ip4_addr(netif_list)));
     cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, 1);
+    netif_set_status_callback(netif_list, (netif_status_callback_fn)netifStatusChangeCallback);
+    mdns_resp_init();
+    mdns_resp_add_netif(netif_list, "pico-doorbell");
+    mdns_resp_add_service(netif_list, "pico-doorbell", "_doorbell", DNSSD_PROTO_UDP, UDP_PORT, NULL, NULL);
+    ring();
     cyw43_arch_lwip_begin();
+    mdns_resp_announce(netif_list);
     udp_init();
     struct udp_pcb* recvpcb = udp_new();
     err_t err = udp_bind(recvpcb, IP_ADDR_ANY, UDP_PORT);
@@ -96,10 +106,11 @@ int main() {
         cyw43_arch_poll();
         sleep_ms(10);
     }
-    
+
 exit:
     cyw43_arch_lwip_end();
     udp_remove(recvpcb);
+    mdns_resp_remove_netif(netif_list);
     cyw43_arch_deinit();
     return 0;
 }

@@ -27,6 +27,7 @@ target_include_directories(receiver PRIVATE
         )
 target_link_libraries(receiver
         pico_cyw43_arch_lwip_poll
+        pico_lwip_mdns
         pico_stdlib
         )
 
@@ -43,7 +44,9 @@ target_include_directories(sender PRIVATE
         )
 target_link_libraries(sender
         pico_cyw43_arch_lwip_poll
+        pico_lwip_mdns
         pico_stdlib
+
         )
 
         pico_add_extra_outputs(sender)
